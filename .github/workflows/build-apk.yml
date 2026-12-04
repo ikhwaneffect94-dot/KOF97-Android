@@ -47,7 +47,11 @@ jobs:
             source-bundle-v1.2.0.tar.gz.b64.part-00 \
             source-bundle-v1.2.0.tar.gz.b64.part-01 \
             source-bundle-v1.2.0.tar.gz.b64.part-02 \
+            source-bundle-v1.2.0.tar.gz.b64.part-02b \
             source-bundle-v1.2.0.tar.gz.b64.part-03 \
+            source-bundle-v1.2.0.tar.gz.b64.part-04 \
+            source-bundle-v1.2.0.tar.gz.b64.part-05 \
+            source-bundle-v1.2.0.tar.gz.b64.part-06 \
             > source-bundle-v1.2.0.tar.gz.b64
           test "$(wc -c < source-bundle-v1.2.0.tar.gz.b64)" -eq 21084
           base64 --decode source-bundle-v1.2.0.tar.gz.b64 > source-bundle-v1.2.0.tar.gz
@@ -62,7 +66,9 @@ jobs:
         run: |
           grep -q 'fbneo_libretro_android.so.zip' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
           grep -q 'class NeoGeoRomLoader' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
-          ! grep -R -q 'Mesen\\|NES mapper\\|\\.nes' KOF97-Android/app/src/main/java
+          ! grep -Rqi 'Mesen' KOF97-Android/app/src/main/java
+          ! grep -Rqi 'NES mapper' KOF97-Android/app/src/main/java
+          ! find KOF97-Android/app/src/main/java -type f -name '*.nes' | grep -q .
           test ! -e KOF97-Android/app/src/main/cpp/mesen_compat.cpp
 
       - name: Set up Gradle 8.9
