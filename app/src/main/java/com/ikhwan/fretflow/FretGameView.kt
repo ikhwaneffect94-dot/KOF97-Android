@@ -8,9 +8,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -38,6 +40,9 @@ class FretGameView(context: Context) : View(context) {
         private const val MISS_WINDOW_MS = 175L
     }
 
+    var onImportMidiRequested: (() -> Unit)? = null
+    var onImportAudioRequested: (() -> Unit)? = null
+
     private val laneColors = intArrayOf(
         Color.rgb(42, 220, 105),
         Color.rgb(244, 65, 82),
@@ -47,10 +52,14 @@ class FretGameView(context: Context) : View(context) {
     )
     private val laneLetters = arrayOf("G", "R", "Y", "B", "O")
     private val psMarks = arrayOf("□", "△", "×", "○", "R1")
-    private val audio = SynthTrack()
+    private val demoAudio = SynthTrack()
+    private val importedAudio = ImportedAudioPlayer(context)
     private val notes = mutableListOf<ChartNote>()
     private val heldLanes = BooleanArray(5)
 
+    private var importedChart: ParsedGh2Chart? = null
+    private var importedTitle = ""
+    private var audioSelected = false
     private var screen = GameScreen.MENU
     private var layout = ControlLayout.PS_PADS
     private var startElapsed = 0L
@@ -71,6 +80,19 @@ class FretGameView(context: Context) : View(context) {
     init {
         isFocusable = true
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
+    }
+
+    fun loadGh2Chart(input: InputStream, title: String) {
+        val parsed = Gh2MidiParser.parse(input)
+        importedChart = parsed
+        importedTitle = title.substringBeforeLast('.', title)
+        invalidate()
+    }
+
+    fun loadAudio(uri: Uri) {
+        importedAudio.load(uri)
+        audioSelected = true
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -127,30 +149,62 @@ class FretGameView(context: Context) : View(context) {
     }
 
     private fun drawMenu(canvas: Canvas) {
-        drawText(canvas, "FRETFLOW", 480f, 126f, 70f, Color.WHITE, Paint.Align.CENTER, bold)
+        drawText(canvas, "FRETFLOW", 480f, 105f, 66f, Color.WHITE, Paint.Align.CENTER, bold)
         drawText(
             canvas,
-            "FIVE-LANE RHYTHM  •  NATIVE ANDROID",
-            480f, 166f, 19f, Color.rgb(153, 177, 211), Paint.Align.CENTER, regular
+            "GH2 FIVE-FRET CHART PLAYER  •  NATIVE ANDROID",
+            480f, 143f, 17f, Color.rgb(153, 177, 211), Paint.Align.CENTER, regular
         )
 
-        drawPanel(canvas, 150f, 220f, 465f, 335f, layout == ControlLayout.PS_PADS)
-        drawPanel(canvas, 495f, 220f, 810f, 335f, layout == ControlLayout.FRET_KEYS)
+        drawPanel(canvas, 150f, 183f, 465f, 302f, layout == ControlLayout.PS_PADS)
+        drawPanel(canvas, 495f, 183f, 810f, 302f, layout == ControlLayout.FRET_KEYS)
 
-        drawText(canvas, "PS-STYLE PADS", 307f, 257f, 22f, Color.WHITE, Paint.Align.CENTER, bold)
-        drawText(canvas, "ROUND BUTTONS", 307f, 287f, 15f, Color.rgb(173, 190, 218), Paint.Align.CENTER, regular)
-        drawMiniPads(canvas, 307f, 315f)
+        drawText(canvas, "PS-STYLE PADS", 307f, 220f, 22f, Color.WHITE, Paint.Align.CENTER, bold)
+        drawText(canvas, "ROUND BUTTONS", 307f, 250f, 15f, Color.rgb(173, 190, 218), Paint.Align.CENTER, regular)
+        drawMiniPads(canvas, 307f, 278f)
 
-        drawText(canvas, "FRET KEYS", 652f, 257f, 22f, Color.WHITE, Paint.Align.CENTER, bold)
-        drawText(canvas, "FIVE LONG KEYS", 652f, 287f, 15f, Color.rgb(173, 190, 218), Paint.Align.CENTER, regular)
-        drawMiniKeys(canvas, 652f, 315f)
+        drawText(canvas, "FRET KEYS", 652f, 220f, 22f, Color.WHITE, Paint.Align.CENTER, bold)
+        drawText(canvas, "FIVE LONG KEYS", 652f, 250f, 15f, Color.rgb(173, 190, 218), Paint.Align.CENTER, regular)
+        drawMiniKeys(canvas, 652f, 278f)
 
-        drawRoundRect(canvas, 350f, 378f, 610f, 454f, 20f, Color.rgb(245, 185, 61))
-        drawText(canvas, "PLAY DEMO", 480f, 426f, 28f, Color.rgb(28, 25, 21), Paint.Align.CENTER, bold)
+        drawButton(canvas, 140f, 330f, 355f, 398f, "IMPORT GH2 MIDI", Color.rgb(43, 79, 127))
+        drawButton(canvas, 372f, 330f, 587f, 398f, "IMPORT AUDIO", Color.rgb(43, 79, 127))
+        drawButton(canvas, 604f, 330f, 820f, 398f, "PLAY", Color.rgb(245, 185, 61), true)
+
+        val title = if (importedTitle.isBlank()) "Demo chart" else importedTitle
+        val difficulty = importedChart?.notesByDifficulty?.keys?.joinToString(" / ") ?: "Expert demo"
         drawText(
             canvas,
-            "Choose a control layout, then tap PLAY",
-            480f, 493f, 17f, Color.rgb(153, 177, 211), Paint.Align.CENTER, regular
+            "CHART: ${title.take(40)}",
+            480f, 443f, 17f, Color.WHITE, Paint.Align.CENTER, regular
+        )
+        drawText(
+            canvas,
+            "AUDIO: ${if (audioSelected) "selected" else if (importedChart == null) "demo synth" else "not selected"}  •  ${difficulty}",
+            480f, 471f, 14f, Color.rgb(153, 177, 211), Paint.Align.CENTER, regular
+        )
+        drawText(
+            canvas,
+            "Pick MIDI + audio extracted from your own GH2 disc copy",
+            480f, 510f, 14f, Color.rgb(130, 150, 181), Paint.Align.CENTER, regular
+        )
+    }
+
+    private fun drawButton(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        label: String,
+        color: Int,
+        darkText: Boolean = false
+    ) {
+        drawRoundRect(canvas, left, top, right, bottom, 13f, color)
+        drawText(
+            canvas, label, (left + right) / 2f, (top + bottom) / 2f + 7f,
+            17f, if (darkText) Color.rgb(28, 25, 21) else Color.WHITE,
+            Paint.Align.CENTER, bold
         )
     }
 
@@ -184,8 +238,8 @@ class FretGameView(context: Context) : View(context) {
     private fun drawGame(canvas: Canvas) {
         val elapsed = (SystemClock.elapsedRealtime() - startElapsed).coerceAtLeast(0L)
 
-        drawText(canvas, "NEON REBELLION", 36f, 47f, 27f, Color.WHITE, Paint.Align.LEFT, bold)
-        drawText(canvas, "DEMO TRACK  •  112 BPM", 38f, 72f, 14f, Color.rgb(143, 163, 194), Paint.Align.LEFT, regular)
+        drawText(canvas, if (importedChart == null) "NEON REBELLION" else importedTitle.uppercase().take(28), 36f, 47f, 25f, Color.WHITE, Paint.Align.LEFT, bold)
+        drawText(canvas, if (importedChart == null) "DEMO TRACK  •  112 BPM" else "GUITAR HERO II MIDI CHART", 38f, 72f, 14f, Color.rgb(143, 163, 194), Paint.Align.LEFT, regular)
         drawText(canvas, "SCORE", 770f, 33f, 14f, Color.rgb(149, 168, 198), Paint.Align.LEFT, bold)
         drawText(canvas, score.toString(), 770f, 68f, 32f, Color.WHITE, Paint.Align.LEFT, bold)
         drawText(canvas, "STREAK  " + combo.toString(), 770f, 97f, 17f, Color.rgb(245, 195, 76), Paint.Align.LEFT, bold)
@@ -347,7 +401,8 @@ class FretGameView(context: Context) : View(context) {
     }
 
     private fun startGame() {
-        audio.stop()
+        demoAudio.stop()
+        importedAudio.stop()
         notes.clear()
         heldLanes.fill(false)
         score = 0
@@ -358,28 +413,41 @@ class FretGameView(context: Context) : View(context) {
         perfects = 0
         judgementText = ""
 
-        val beatMs = (60000.0 / BPM.toDouble()).toLong()
-        val patterns = arrayOf(
-            intArrayOf(0), intArrayOf(1), intArrayOf(2), intArrayOf(3),
-            intArrayOf(4), intArrayOf(2), intArrayOf(0, 2), intArrayOf(1, 3),
-            intArrayOf(2, 4), intArrayOf(1), intArrayOf(3), intArrayOf(0, 4),
-            intArrayOf(2), intArrayOf(1, 2), intArrayOf(3), intArrayOf(4, 2)
-        )
+        val chart = importedChart
+        if (chart != null) {
+            val selected = chart.notesByDifficulty["Expert"]
+                ?: chart.notesByDifficulty["Hard"]
+                ?: chart.notesByDifficulty["Medium"]
+                ?: chart.notesByDifficulty["Easy"]
+                ?: emptyList()
+            notes.addAll(selected.map { ChartNote(it.hitAtMs, it.lane) })
+            lastNoteAtMs = notes.maxOfOrNull { it.hitAtMs } ?: chart.durationMs
+        } else {
+            val beatMs = (60000.0 / BPM.toDouble()).toLong()
+            val patterns = arrayOf(
+                intArrayOf(0), intArrayOf(1), intArrayOf(2), intArrayOf(3),
+                intArrayOf(4), intArrayOf(2), intArrayOf(0, 2), intArrayOf(1, 3),
+                intArrayOf(2, 4), intArrayOf(1), intArrayOf(3), intArrayOf(0, 4),
+                intArrayOf(2), intArrayOf(1, 2), intArrayOf(3), intArrayOf(4, 2)
+            )
 
-        for (beat in 0 until 64) {
-            val pattern = patterns[beat % patterns.size]
-            for (lane in pattern) {
-                notes.add(ChartNote(INTRO_MS + beat * beatMs, lane))
+            for (beat in 0 until 64) {
+                val pattern = patterns[beat % patterns.size]
+                for (lane in pattern) notes.add(ChartNote(INTRO_MS + beat * beatMs, lane))
+                if (beat % 4 == 3) {
+                    notes.add(ChartNote(INTRO_MS + beat * beatMs + beatMs / 2L, (beat + 2) % 5))
+                }
             }
-            if (beat % 4 == 3) {
-                notes.add(ChartNote(INTRO_MS + beat * beatMs + beatMs / 2L, (beat + 2) % 5))
-            }
+            lastNoteAtMs = notes.maxOfOrNull { it.hitAtMs } ?: INTRO_MS
         }
-        notes.sortBy { it.hitAtMs }
-        lastNoteAtMs = notes.maxOfOrNull { it.hitAtMs } ?: INTRO_MS
+
         startElapsed = SystemClock.elapsedRealtime()
         screen = GameScreen.PLAYING
-        audio.start(BPM, INTRO_MS)
+        if (chart != null && audioSelected) {
+            importedAudio.start()
+        } else if (chart == null) {
+            demoAudio.start(BPM, INTRO_MS)
+        }
         invalidate()
     }
 
@@ -397,7 +465,8 @@ class FretGameView(context: Context) : View(context) {
 
         if (elapsed > lastNoteAtMs + 1150L) {
             screen = GameScreen.RESULTS
-            audio.stop()
+            demoAudio.stop()
+            importedAudio.stop()
         }
     }
 
@@ -441,7 +510,13 @@ class FretGameView(context: Context) : View(context) {
     private fun attemptStrum() {
         val held = heldLanes.indices.filter { heldLanes[it] }
         if (held.isNotEmpty()) {
-            held.forEach { attemptHit(it) }
+            held.forEach { lane ->
+                val now = (SystemClock.elapsedRealtime() - startElapsed).coerceAtLeast(0L)
+                val candidate = notes.asSequence()
+                    .filter { !it.judged && it.lane == lane }
+                    .minByOrNull { abs(it.hitAtMs - now) }
+                if (candidate != null) attemptHit(lane)
+            }
             return
         }
 
@@ -459,11 +534,15 @@ class FretGameView(context: Context) : View(context) {
     private fun touchMenu(x: Float, y: Float) {
         when (screen) {
             GameScreen.MENU -> {
-                if (y in 215f..350f && x in 140f..480f) {
+                if (y in 205f..315f && x in 140f..480f) {
                     layout = ControlLayout.PS_PADS
-                } else if (y in 215f..350f && x in 480f..825f) {
+                } else if (y in 205f..315f && x in 480f..825f) {
                     layout = ControlLayout.FRET_KEYS
-                } else if (y in 365f..465f && x in 330f..630f) {
+                } else if (y in 320f..410f && x in 125f..360f) {
+                    onImportMidiRequested?.invoke()
+                } else if (y in 320f..410f && x in 360f..595f) {
+                    onImportAudioRequested?.invoke()
+                } else if (y in 320f..410f && x in 595f..840f) {
                     startGame()
                 }
                 invalidate()
@@ -482,7 +561,6 @@ class FretGameView(context: Context) : View(context) {
         if (x in 250f..710f) {
             val lane = ((x - BOARD_LEFT) / LANE_WIDTH).toInt().coerceIn(0, 4)
             heldLanes[lane] = down
-            if (down) attemptHit(lane)
         } else if (x in 765f..890f && down) {
             attemptStrum()
         }
@@ -531,7 +609,8 @@ class FretGameView(context: Context) : View(context) {
     }
 
     fun stopForBackground() {
-        audio.stop()
+        demoAudio.stop()
+        importedAudio.stop()
         if (screen == GameScreen.PLAYING) {
             screen = GameScreen.MENU
             heldLanes.fill(false)
@@ -540,6 +619,7 @@ class FretGameView(context: Context) : View(context) {
     }
 
     fun dispose() {
-        audio.stop()
+        demoAudio.stop()
+        importedAudio.release()
     }
 }
