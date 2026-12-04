@@ -47,7 +47,11 @@ class MainActivity : Activity() {
     private fun openAudioPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "audio/*"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "audio/*",
+                "application/octet-stream"
+            ))
         }
         startActivityForResult(intent, REQUEST_AUDIO)
     }
@@ -67,12 +71,13 @@ class MainActivity : Activity() {
             // Some document providers return a temporary-only grant.
         }
 
+        val displayName = queryDisplayName(uri) ?: "Imported GH2 file"
+
         when (requestCode) {
             REQUEST_MIDI -> {
                 try {
                     val input = contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("File MIDI tidak dapat dibuka.")
-                    val displayName = queryDisplayName(uri) ?: "Imported GH2 chart"
                     gameView.loadGh2Chart(input, displayName)
                     Toast.makeText(this, "Chart berhasil dimuat: $displayName", Toast.LENGTH_LONG).show()
                 } catch (error: Exception) {
@@ -82,9 +87,19 @@ class MainActivity : Activity() {
 
             REQUEST_AUDIO -> {
                 try {
-                    gameView.loadAudio(uri)
-                    val displayName = queryDisplayName(uri) ?: "Audio track"
-                    Toast.makeText(this, "Audio dipilih: $displayName", Toast.LENGTH_LONG).show()
+                    if (displayName.endsWith(".vgs", ignoreCase = true)) {
+                        val input = contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("File VGS tidak dapat dibuka.")
+                        val decoded = gameView.loadVgsAudio(input, displayName)
+                        Toast.makeText(
+                            this,
+                            "VGS berhasil didecode: ${decoded.sourceChannels} channel, ${decoded.sampleRate} Hz",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        gameView.loadAudio(uri)
+                        Toast.makeText(this, "Audio dipilih: $displayName", Toast.LENGTH_LONG).show()
+                    }
                 } catch (error: Exception) {
                     Toast.makeText(this, error.message ?: "Gagal membuka audio.", Toast.LENGTH_LONG).show()
                 }
@@ -111,11 +126,11 @@ class MainActivity : Activity() {
     private fun hideSystemUi() {
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
-            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

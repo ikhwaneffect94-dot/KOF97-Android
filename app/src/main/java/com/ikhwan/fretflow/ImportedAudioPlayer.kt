@@ -4,18 +4,36 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import java.io.File
 
 class ImportedAudioPlayer(private val context: Context) {
+    private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var prepared = false
-    private var pendingStart = false
+    private var waitingForPrepared = false
+    private var scheduledStart: Runnable? = null
 
     fun load(uri: Uri) {
         release()
+        val next = createPlayer()
+        next.setDataSource(context, uri)
+        next.prepareAsync()
+    }
+
+    fun loadFile(file: File) {
+        release()
+        val next = createPlayer()
+        next.setDataSource(file.absolutePath)
+        next.prepareAsync()
+    }
+
+    private fun createPlayer(): MediaPlayer {
         val next = MediaPlayer()
         player = next
         prepared = false
-        pendingStart = false
+        waitingForPrepared = false
 
         next.setAudioAttributes(
             AudioAttributes.Builder()
@@ -24,45 +42,55 @@ class ImportedAudioPlayer(private val context: Context) {
                 .build()
         )
         next.setOnPreparedListener {
+            if (player !== it) return@setOnPreparedListener
             prepared = true
-            if (pendingStart) {
-                pendingStart = false
-                try {
-                    it.seekTo(0)
-                    it.start()
-                } catch (_: IllegalStateException) {
-                    // The player may have been released while preparing.
-                }
+            if (waitingForPrepared) {
+                waitingForPrepared = false
+                startNow(it)
             }
         }
         next.setOnCompletionListener {
-            pendingStart = false
+            waitingForPrepared = false
         }
         next.setOnErrorListener { _, _, _ ->
             prepared = false
-            pendingStart = false
+            waitingForPrepared = false
             true
         }
-        next.setDataSource(context, uri)
-        next.prepareAsync()
+        return next
     }
 
-    fun start() {
-        val current = player ?: return
-        if (prepared) {
-            try {
-                current.seekTo(0)
-                current.start()
-            } catch (_: IllegalStateException) {
-                // Ignore a player that has just been released.
+    fun start(delayMs: Long = 0L) {
+        stopScheduledStart()
+        val task = Runnable {
+            val current = player ?: return@Runnable
+            if (prepared) {
+                startNow(current)
+            } else {
+                waitingForPrepared = true
             }
-        } else {
-            pendingStart = true
         }
+        scheduledStart = task
+        handler.postDelayed(task, delayMs.coerceAtLeast(0L))
+    }
+
+    private fun startNow(current: MediaPlayer) {
+        try {
+            current.seekTo(0)
+            current.start()
+        } catch (_: IllegalStateException) {
+            // The player may have been released while preparing.
+        }
+    }
+
+    private fun stopScheduledStart() {
+        scheduledStart?.let { handler.removeCallbacks(it) }
+        scheduledStart = null
     }
 
     fun stop() {
-        pendingStart = false
+        stopScheduledStart()
+        waitingForPrepared = false
         val current = player ?: return
         if (!prepared) return
         try {
@@ -74,7 +102,8 @@ class ImportedAudioPlayer(private val context: Context) {
     }
 
     fun release() {
-        pendingStart = false
+        stopScheduledStart()
+        waitingForPrepared = false
         prepared = false
         val old = player
         player = null
