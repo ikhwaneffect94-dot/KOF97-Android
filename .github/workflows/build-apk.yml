@@ -67,6 +67,17 @@ jobs:
           test -f KOF97-Android/settings.gradle.kts
           test -f KOF97-Android/app/build.gradle.kts
 
+      - name: Fix Android string escaping
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("KOF97-Android/app/src/main/res/values/strings.xml")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("KOF '97 Touch", "KOF \\'97 Touch")
+          p.write_text(s, encoding="utf-8")
+          PY
+          grep app_name KOF97-Android/app/src/main/res/values/strings.xml
+
       - name: Build APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
 
