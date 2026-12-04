@@ -1,25 +1,25 @@
-name: Build KOF97 Neo Geo Android APK
+name: Build KOF97 Touch 1.3.0 Android APK
 
 on:
   push:
     branches:
-      - fix/neogeo-fbneo-1.2.0
+      - feature/mobile-layout-combos-1.3.0
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kof97-neogeo-build-${{ github.ref }}
+  group: kof97-touch-1-3-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build KOF97 Touch 1.2.0 ARM64
+    name: Verify controls and build ARM64 APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout build recipe
+      - name: Checkout source bundle
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -40,36 +40,47 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Reassemble Neo Geo 1.2.0 source bundle
+      - name: Reassemble KOF97 Touch 1.3.0 source bundle
         shell: bash
         run: |
           cat \
-            source-bundle-v1.2.0.tar.gz.b64.part-00 \
-            source-bundle-v1.2.0.tar.gz.b64.part-01 \
-            source-bundle-v1.2.0.tar.gz.b64.part-02 \
-            source-bundle-v1.2.0.tar.gz.b64.part-02b \
-            source-bundle-v1.2.0.tar.gz.b64.part-03 \
-            source-bundle-v1.2.0.tar.gz.b64.part-04 \
-            source-bundle-v1.2.0.tar.gz.b64.part-05 \
-            source-bundle-v1.2.0.tar.gz.b64.part-06 \
-            > source-bundle-v1.2.0.tar.gz.b64
-          test "$(wc -c < source-bundle-v1.2.0.tar.gz.b64)" -eq 21084
-          base64 --decode source-bundle-v1.2.0.tar.gz.b64 > source-bundle-v1.2.0.tar.gz
-          gzip -t source-bundle-v1.2.0.tar.gz
-          tar -tzf source-bundle-v1.2.0.tar.gz
-          tar -xzf source-bundle-v1.2.0.tar.gz
-          test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
-          test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
+            source-bundle-v1.3.0.tar.gz.b64.part-00 \
+            source-bundle-v1.3.0.tar.gz.b64.part-01 \
+            source-bundle-v1.3.0.tar.gz.b64.part-02 \
+            source-bundle-v1.3.0.tar.gz.b64.part-03 \
+            source-bundle-v1.3.0.tar.gz.b64.part-04 \
+            source-bundle-v1.3.0.tar.gz.b64.part-05 \
+            source-bundle-v1.3.0.tar.gz.b64.part-06 \
+            source-bundle-v1.3.0.tar.gz.b64.part-07 \
+            source-bundle-v1.3.0.tar.gz.b64.part-08 \
+            source-bundle-v1.3.0.tar.gz.b64.part-09 \
+            source-bundle-v1.3.0.tar.gz.b64.part-10 \
+            > source-bundle-v1.3.0.tar.gz.b64
+          test "$(wc -c < source-bundle-v1.3.0.tar.gz.b64)" -eq 38028
+          base64 --decode source-bundle-v1.3.0.tar.gz.b64 > source-bundle-v1.3.0.tar.gz
+          gzip -t source-bundle-v1.3.0.tar.gz
+          tar -xzf source-bundle-v1.3.0.tar.gz
+          test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
+          test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
+          test -f KOF97-Android/MOVE_GUIDE_SOURCES.md
 
-      - name: Verify this is the FBNeo Neo Geo build
+      - name: Keep the source copy of this workflow in sync
+        run: |
+          mkdir -p KOF97-Android/.github/workflows
+          cp .github/workflows/build-apk.yml KOF97-Android/.github/workflows/build-apk.yml
+
+      - name: Verify Neo Geo control map and complete guide
         shell: bash
         run: |
-          grep -q 'fbneo_libretro_android.so.zip' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
-          grep -q 'object NeoGeoRomLoader' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
+          grep -q 'versionName = "1.3.0"' KOF97-Android/app/build.gradle.kts
+          grep -q 'FBNEO_RETROPAD_CLASSIC = 0x105' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/GameActivity.kt
+          grep -q 'Action.ABC' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
+          grep -q 'neutral-dir' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
+          grep -q 'data class ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
+          grep -q 'val combos: List<ComboRoute>' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
+          grep -q '"kyo94" to listOf(ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
+          grep -q '"orochi-leona" to listOf(ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
           ! grep -Rqi 'Mesen' KOF97-Android/app/src/main/java
-          ! grep -Rqi 'NES mapper' KOF97-Android/app/src/main/java
-          ! find KOF97-Android/app/src/main/java -type f -name '*.nes' | grep -q .
-          test ! -e KOF97-Android/app/src/main/cpp/mesen_compat.cpp
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -79,10 +90,10 @@ jobs:
       - name: Build ARM64 debug APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
 
-      - name: Upload Neo Geo ARM64 debug APK
+      - name: Upload KOF97 Touch 1.3.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Touch-1.2.0-NeoGeo-ARM64
+          name: KOF97-Touch-1.3.0-ARM64
           path: KOF97-Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -90,16 +101,18 @@ jobs:
       - name: Upload Android source project
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Android-1.2.0-NeoGeo-source
+          name: KOF97-Android-1.3.0-source
           path: |
             KOF97-Android/app/
+            KOF97-Android/MOVE_GUIDE_SOURCES.md
+            KOF97-Android/README.md
+            KOF97-Android/THIRD_PARTY_NOTICES.md
             KOF97-Android/build.gradle.kts
             KOF97-Android/settings.gradle.kts
             KOF97-Android/gradle/
             KOF97-Android/gradlew
             KOF97-Android/gradlew.bat
             KOF97-Android/gradle.properties
-            KOF97-Android/README.md
-            KOF97-Android/THIRD_PARTY_NOTICES.md
+            KOF97-Android/.github/workflows/build-apk.yml
           if-no-files-found: error
           retention-days: 30
