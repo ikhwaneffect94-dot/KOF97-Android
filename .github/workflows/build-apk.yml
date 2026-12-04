@@ -69,6 +69,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Normalize Android app label
+        run: |
+          sed -i "s/KOF '97 Touch/KOF97 Touch/" KOF97-Android/app/src/main/res/values/strings.xml
+          cat KOF97-Android/app/src/main/res/values/strings.xml
+
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
 
