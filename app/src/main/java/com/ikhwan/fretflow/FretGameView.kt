@@ -24,7 +24,14 @@ private data class ChartNote(
     val hitAtMs: Long,
     val lane: Int,
     val sustainMs: Long,
-    var judged: Boolean = false
+    var judged: Boolean = false,
+    var hitSuccessfully: Boolean = false
+)
+
+private data class ActiveSustain(
+    val lane: Int,
+    val endAtMs: Long,
+    var lastTickAtMs: Long
 )
 
 class FretGameView(context: Context) : View(context) {
@@ -58,6 +65,7 @@ class FretGameView(context: Context) : View(context) {
     private val demoAudio = SynthTrack()
     private val importedAudio = ImportedAudioPlayer(context)
     private val notes = mutableListOf<ChartNote>()
+    private val activeSustains = mutableListOf<ActiveSustain>()
     private val heldLanes = BooleanArray(5)
     private val preferences = context.getSharedPreferences("fretflow-settings", Context.MODE_PRIVATE)
 
@@ -323,13 +331,14 @@ class FretGameView(context: Context) : View(context) {
         canvas.save()
         canvas.clipRect(board)
         for (note in notes) {
-            if (note.judged) continue
             val delta = note.hitAtMs - elapsed
-            if (delta > APPROACH_MS.toLong() + 100L || delta < -220L) continue
+            val tailDelta = note.hitAtMs + note.sustainMs - elapsed
+            val sustainStillActive = note.hitSuccessfully && tailDelta >= -220L
+            if (note.judged && !sustainStillActive) continue
+            if (delta > APPROACH_MS.toLong() + 100L || tailDelta < -220L) continue
 
             val progress = 1f - (delta / APPROACH_MS)
             val headY = SPAWN_Y + (HIT_LINE_Y - SPAWN_Y) * progress
-            val tailDelta = note.hitAtMs + note.sustainMs - elapsed
             val tailProgress = 1f - (tailDelta / APPROACH_MS)
             val tailY = SPAWN_Y + (HIT_LINE_Y - SPAWN_Y) * tailProgress
             val centerX = BOARD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2f
@@ -483,6 +492,7 @@ class FretGameView(context: Context) : View(context) {
         demoAudio.stop()
         importedAudio.stop()
         notes.clear()
+        activeSustains.clear()
         heldLanes.fill(false)
         score = 0
         combo = 0
@@ -536,6 +546,24 @@ class FretGameView(context: Context) : View(context) {
 
     private fun updateGame() {
         val elapsed = (SystemClock.elapsedRealtime() - startElapsed).coerceAtLeast(0L)
+
+        val sustainIterator = activeSustains.iterator()
+        while (sustainIterator.hasNext()) {
+            val sustain = sustainIterator.next()
+            if (elapsed >= sustain.endAtMs) {
+                sustainIterator.remove()
+            } else if (heldLanes[sustain.lane]) {
+                val ticks = (elapsed - sustain.lastTickAtMs) / 100L
+                if (ticks > 0L) {
+                    score += (ticks * 25L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    sustain.lastTickAtMs += ticks * 100L
+                }
+            } else {
+                // Do not award missed sustain ticks if the fret was released.
+                sustain.lastTickAtMs = elapsed
+            }
+        }
+
         for (note in notes) {
             if (!note.judged && elapsed > note.hitAtMs + MISS_WINDOW_MS) {
                 note.judged = true
@@ -575,6 +603,16 @@ class FretGameView(context: Context) : View(context) {
         }
 
         candidate.judged = true
+        candidate.hitSuccessfully = true
+        if (candidate.sustainMs > 0L) {
+            activeSustains.add(
+                ActiveSustain(
+                    candidate.lane,
+                    candidate.hitAtMs + candidate.sustainMs,
+                    elapsed
+                )
+            )
+        }
         hits++
         combo++
         bestCombo = max(bestCombo, combo)
@@ -719,6 +757,7 @@ class FretGameView(context: Context) : View(context) {
         if (screen == GameScreen.PLAYING) {
             screen = GameScreen.MENU
             heldLanes.fill(false)
+            activeSustains.clear()
             invalidate()
         }
     }
