@@ -333,7 +333,7 @@ class FretGameView(context: Context) : View(context) {
         for (note in notes) {
             val delta = note.hitAtMs - elapsed
             val tailDelta = note.hitAtMs + note.sustainMs - elapsed
-            val sustainStillActive = note.hitSuccessfully && tailDelta >= -220L
+            val sustainStillActive = note.hitSuccessfully && note.sustainMs > 0L && tailDelta >= -220L
             if (note.judged && !sustainStillActive) continue
             if (delta > APPROACH_MS.toLong() + 100L || tailDelta < -220L) continue
 
