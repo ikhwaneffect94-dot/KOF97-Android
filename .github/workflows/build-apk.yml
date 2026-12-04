@@ -1,27 +1,25 @@
-name: Build KOF97 Android APK
+name: Build KOF97 Neo Geo Android APK
 
 on:
   push:
     branches:
-      - main
-      - master
-      - fix/mesen-init-bridge-1.1.0
+      - fix/neogeo-fbneo-1.2.0
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kof97-android-build-${{ github.ref }}
+  group: kof97-neogeo-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Test bridge and build ARM64 debug APK
+    name: Build KOF97 Touch 1.2.0 ARM64
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
-      - name: Checkout source
+      - name: Checkout build recipe
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -40,55 +38,62 @@ jobs:
         run: |
           sdkmanager --install \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
+            "build-tools;35.0.0"
 
-      - name: Reassemble KOF97 Android 1.1.0 source
+      - name: Reassemble Neo Geo 1.2.0 source bundle
         shell: bash
         run: |
           cat \
-            source-bundle-v1.1.0.tar.gz.b64.part-00 \
-            source-bundle-v1.1.0.tar.gz.b64.part-01 \
-            source-bundle-v1.1.0.tar.gz.b64.part-02 \
-            source-bundle-v1.1.0.tar.gz.b64.part-03 \
-            > source-bundle-v1.1.0.tar.gz.b64
-          test "$(wc -c < source-bundle-v1.1.0.tar.gz.b64)" -eq 26248
-          base64 --decode source-bundle-v1.1.0.tar.gz.b64 > source-bundle-v1.1.0.tar.gz
-          gzip -t source-bundle-v1.1.0.tar.gz
-          tar -tzf source-bundle-v1.1.0.tar.gz
-          tar -xzf source-bundle-v1.1.0.tar.gz
-          test -f KOF97-Android/app/src/main/cpp/mesen_compat.cpp
+            source-bundle-v1.2.0.tar.gz.b64.part-00 \
+            source-bundle-v1.2.0.tar.gz.b64.part-01 \
+            source-bundle-v1.2.0.tar.gz.b64.part-02 \
+            source-bundle-v1.2.0.tar.gz.b64.part-03 \
+            > source-bundle-v1.2.0.tar.gz.b64
+          test "$(wc -c < source-bundle-v1.2.0.tar.gz.b64)" -eq 21084
+          base64 --decode source-bundle-v1.2.0.tar.gz.b64 > source-bundle-v1.2.0.tar.gz
+          gzip -t source-bundle-v1.2.0.tar.gz
+          tar -tzf source-bundle-v1.2.0.tar.gz
+          tar -xzf source-bundle-v1.2.0.tar.gz
+          test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
           test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
 
-      - name: Test Mesen callback-order bridge
-        run: bash KOF97-Android/tests/native-bridge/run.sh
+      - name: Verify this is the FBNeo Neo Geo build
+        shell: bash
+        run: |
+          grep -q 'fbneo_libretro_android.so.zip' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
+          grep -q 'class NeoGeoRomLoader' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
+          ! grep -R -q 'Mesen\\|NES mapper\\|\\.nes' KOF97-Android/app/src/main/java
+          test ! -e KOF97-Android/app/src/main/cpp/mesen_compat.cpp
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Normalize Android app label
-        run: |
-          sed -i "s/KOF '97 Touch/KOF97 Touch/" KOF97-Android/app/src/main/res/values/strings.xml
-          cat KOF97-Android/app/src/main/res/values/strings.xml
-
-      - name: Build debug APK
+      - name: Build ARM64 debug APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
 
-      - name: Upload ARM64 debug APK
+      - name: Upload Neo Geo ARM64 debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Touch-1.1.0-debug-ARM64
+          name: KOF97-Touch-1.2.0-NeoGeo-ARM64
           path: KOF97-Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload source project
+      - name: Upload Android source project
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Android-1.1.0-source
-          path: KOF97-Android/
+          name: KOF97-Android-1.2.0-NeoGeo-source
+          path: |
+            KOF97-Android/app/
+            KOF97-Android/build.gradle.kts
+            KOF97-Android/settings.gradle.kts
+            KOF97-Android/gradle/
+            KOF97-Android/gradlew
+            KOF97-Android/gradlew.bat
+            KOF97-Android/gradle.properties
+            KOF97-Android/README.md
+            KOF97-Android/THIRD_PARTY_NOTICES.md
           if-no-files-found: error
           retention-days: 30
