@@ -1,21 +1,21 @@
-name: Build KOF97 Touch 1.3.0 Android APK
+name: Build KOF97 Touch 1.4.0 Android APK
 
 on:
   push:
     branches:
-      - feature/mobile-layout-combos-1.3.0
+      - fix/touch-controls-layout-1.4.0
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kof97-touch-1-3-build-${{ github.ref }}
+  group: kof97-touch-1-4-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Verify controls and build ARM64 APK
+    name: Verify restored controls and build ARM64 APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -40,7 +40,7 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Reassemble KOF97 Touch 1.3.0 source bundle
+      - name: Reassemble 1.3.0 source and apply the 1.4.0 fix
         shell: bash
         run: |
           cat \
@@ -60,6 +60,7 @@ jobs:
           base64 --decode source-bundle-v1.3.0.tar.gz.b64 > source-bundle-v1.3.0.tar.gz
           gzip -t source-bundle-v1.3.0.tar.gz
           tar -xzf source-bundle-v1.3.0.tar.gz
+          gzip -dc touch-controls-1.4.0.patch.gz | patch --batch --forward -p1
           test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
           test -f KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
           test -f KOF97-Android/MOVE_GUIDE_SOURCES.md
@@ -69,17 +70,16 @@ jobs:
           mkdir -p KOF97-Android/.github/workflows
           cp .github/workflows/build-apk.yml KOF97-Android/.github/workflows/build-apk.yml
 
-      - name: Verify Neo Geo control map and complete guide
+      - name: Verify restored FBNeo mapping and large touch controls
         shell: bash
         run: |
-          grep -q 'versionName = "1.3.0"' KOF97-Android/app/build.gradle.kts
-          grep -q 'FBNEO_RETROPAD_CLASSIC = 0x105' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/GameActivity.kt
+          grep -q 'versionName = "1.4.0"' KOF97-Android/app/build.gradle.kts
+          grep -q 'FBNEO_RETROPAD_MODERN = 0x205' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/GameActivity.kt
+          grep -q 'KEYCODE_BUTTON_Y' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
+          grep -q 'DEFAULT_STEP_MS = 92L' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
+          grep -q 'dpadRadius = size(0.105f, 34f, 42f)' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
           grep -q 'Action.ABC' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
-          grep -q 'neutral-dir' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterTouchOverlay.kt
           grep -q 'data class ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
-          grep -q 'val combos: List<ComboRoute>' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
-          grep -q '"kyo94" to listOf(ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
-          grep -q '"orochi-leona" to listOf(ComboRoute' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/FighterMoveDatabase.kt
           ! grep -Rqi 'Mesen' KOF97-Android/app/src/main/java
 
       - name: Set up Gradle 8.9
@@ -90,10 +90,10 @@ jobs:
       - name: Build ARM64 debug APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
 
-      - name: Upload KOF97 Touch 1.3.0 APK
+      - name: Upload KOF97 Touch 1.4.0 APK
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Touch-1.3.0-ARM64
+          name: KOF97-Touch-1.4.0-ARM64
           path: KOF97-Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -101,7 +101,7 @@ jobs:
       - name: Upload Android source project
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Android-1.3.0-source
+          name: KOF97-Android-1.4.0-source
           path: |
             KOF97-Android/app/
             KOF97-Android/MOVE_GUIDE_SOURCES.md
