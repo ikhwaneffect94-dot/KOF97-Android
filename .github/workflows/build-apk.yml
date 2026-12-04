@@ -1,4 +1,4 @@
-name: Build KOF97 Android APK
+name: Build FretFlow Android APK
 
 on:
   push:
@@ -9,14 +9,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: kof97-android-build-${{ github.ref }}
+  group: fretflow-android-build
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,70 +29,25 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
-      - name: Install Android build tools
+      - name: Install Android SDK packages
         run: |
           sdkmanager --install \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;27.0.12077973" \
-            "cmake;3.22.1"
+            "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Reassemble source bundle
-        run: |
-          cat \
-            source-bundle.zip.b64.part-00 \
-            source-bundle.zip.b64.part-01 \
-            source-bundle.zip.b64.part-02 \
-            source-bundle.zip.b64.part-03x0 \
-            source-bundle.zip.b64.part-03x1a \
-            source-bundle.zip.b64.part-03x1b \
-            source-bundle.zip.b64.part-03x2a \
-            source-bundle.zip.b64.part-03x2b \
-            source-bundle.zip.b64.part-03x3a \
-            source-bundle.zip.b64.part-03x3b \
-            source-bundle.zip.b64.part-03x3c \
-            > source-bundle.zip.b64
-          test "$(wc -c < source-bundle.zip.b64)" -eq 32200
-          base64 --decode source-bundle.zip.b64 > source-bundle.zip
-          unzip -t source-bundle.zip
-          unzip -q source-bundle.zip
-          test -f KOF97-Android/settings.gradle.kts
-          test -f KOF97-Android/app/build.gradle.kts
+      - name: Build native Android APK
+        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
 
-      - name: Fix Android string escaping
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("KOF97-Android/app/src/main/res/values/strings.xml")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace("KOF '97 Touch", "KOF \\'97 Touch")
-          p.write_text(s, encoding="utf-8")
-          PY
-          grep app_name KOF97-Android/app/src/main/res/values/strings.xml
-
-      - name: Build APK
-        run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
-
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: KOF97-Touch-debug-apk
-          path: KOF97-Android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload unpacked source
-        uses: actions/upload-artifact@v4
-        with:
-          name: KOF97-Android-source
-          path: KOF97-Android/
+          name: FretFlow-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
