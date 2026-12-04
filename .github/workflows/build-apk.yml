@@ -65,7 +65,7 @@ jobs:
         shell: bash
         run: |
           grep -q 'fbneo_libretro_android.so.zip' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/CoreInstaller.kt
-          grep -q 'class NeoGeoRomLoader' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
+          grep -q 'object NeoGeoRomLoader' KOF97-Android/app/src/main/java/com/jarvis/kof97touch/NeoGeoRomLoader.kt
           ! grep -Rqi 'Mesen' KOF97-Android/app/src/main/java
           ! grep -Rqi 'NES mapper' KOF97-Android/app/src/main/java
           ! find KOF97-Android/app/src/main/java -type f -name '*.nes' | grep -q .
