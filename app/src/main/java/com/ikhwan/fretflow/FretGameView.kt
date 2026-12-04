@@ -109,13 +109,35 @@ class FretGameView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun loadVgsAudio(input: InputStream, title: String): DecodedVgs {
-        val decoded = Gh2VgsDecoder.decode(input, context.cacheDir, title.substringBeforeLast('.'))
-        importedAudio.loadFile(decoded.wavFile)
-        audioSelected = true
-        audioDescription = "VGS ${decoded.sourceChannels}ch ${decoded.sampleRate}Hz"
+    fun loadVgsAudio(
+        input: InputStream,
+        title: String,
+        onComplete: (Result<DecodedVgs>) -> Unit
+    ) {
+        audioDescription = "decoding VGS..."
         invalidate()
-        return decoded
+        Thread({
+            try {
+                val decoded = Gh2VgsDecoder.decode(
+                    input,
+                    context.cacheDir,
+                    title.substringBeforeLast('.')
+                )
+                post {
+                    importedAudio.loadFile(decoded.wavFile)
+                    audioSelected = true
+                    audioDescription = "VGS ${decoded.sourceChannels}ch ${decoded.sampleRate}Hz"
+                    invalidate()
+                    onComplete(Result.success(decoded))
+                }
+            } catch (error: Exception) {
+                post {
+                    audioDescription = "audio not loaded"
+                    invalidate()
+                    onComplete(Result.failure(error))
+                }
+            }
+        }, "FretFlow-VGS-Decode").start()
     }
 
     override fun onDraw(canvas: Canvas) {

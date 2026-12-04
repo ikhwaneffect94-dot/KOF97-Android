@@ -90,12 +90,22 @@ class MainActivity : Activity() {
                     if (displayName.endsWith(".vgs", ignoreCase = true)) {
                         val input = contentResolver.openInputStream(uri)
                             ?: throw IllegalStateException("File VGS tidak dapat dibuka.")
-                        val decoded = gameView.loadVgsAudio(input, displayName)
-                        Toast.makeText(
-                            this,
-                            "VGS berhasil didecode: ${decoded.sourceChannels} channel, ${decoded.sampleRate} Hz",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        gameView.loadVgsAudio(input, displayName) { result ->
+                            result.onSuccess { decoded ->
+                                Toast.makeText(
+                                    this,
+                                    "VGS siap: ${decoded.sourceChannels} channel, ${decoded.sampleRate} Hz",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { error ->
+                                Toast.makeText(
+                                    this,
+                                    error.message ?: "Gagal decode VGS.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                        Toast.makeText(this, "Sedang membaca VGS...", Toast.LENGTH_SHORT).show()
                     } else {
                         gameView.loadAudio(uri)
                         Toast.makeText(this, "Audio dipilih: $displayName", Toast.LENGTH_LONG).show()

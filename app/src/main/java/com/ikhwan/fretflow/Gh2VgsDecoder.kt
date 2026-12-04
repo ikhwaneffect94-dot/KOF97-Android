@@ -72,7 +72,7 @@ object Gh2VgsDecoder {
 
         val outputFrames = framesPerChannel.toLong() * SAMPLES_PER_FRAME.toLong()
         val dataBytes = outputFrames * 4L
-        require(dataBytes <= 0xFFFFFFFFL - 36L) { "Durasi VGS terlalu besar untuk WAV PCM standar." }
+        require(dataBytes <= Int.MAX_VALUE.toLong()) { "File VGS terlalu panjang untuk WAV sementara di perangkat ini." }
 
         if (!cacheDir.exists()) cacheDir.mkdirs()
         val safeName = outputName

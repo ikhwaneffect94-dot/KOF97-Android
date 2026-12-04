@@ -14,6 +14,7 @@ class ImportedAudioPlayer(private val context: Context) {
     private var prepared = false
     private var waitingForPrepared = false
     private var scheduledStart: Runnable? = null
+    private var managedCacheFile: File? = null
 
     fun load(uri: Uri) {
         release()
@@ -24,6 +25,7 @@ class ImportedAudioPlayer(private val context: Context) {
 
     fun loadFile(file: File) {
         release()
+        managedCacheFile = file
         val next = createPlayer()
         next.setDataSource(file.absolutePath)
         next.prepareAsync()
@@ -113,5 +115,12 @@ class ImportedAudioPlayer(private val context: Context) {
         } finally {
             old?.release()
         }
+        managedCacheFile?.let { file ->
+            try {
+                file.delete()
+            } catch (_: SecurityException) {
+            }
+        }
+        managedCacheFile = null
     }
 }
