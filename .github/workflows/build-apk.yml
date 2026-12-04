@@ -43,10 +43,27 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Unpack Android project
+      - name: Reassemble source bundle
         run: |
+          cat \
+            source-bundle.zip.b64.part-00 \
+            source-bundle.zip.b64.part-01 \
+            source-bundle.zip.b64.part-02 \
+            source-bundle.zip.b64.part-03x0 \
+            source-bundle.zip.b64.part-03x1a \
+            source-bundle.zip.b64.part-03x1b \
+            source-bundle.zip.b64.part-03x2a \
+            source-bundle.zip.b64.part-03x2b \
+            source-bundle.zip.b64.part-03x3a \
+            source-bundle.zip.b64.part-03x3b \
+            source-bundle.zip.b64.part-03x3c \
+            > source-bundle.zip.b64
+          test "$(wc -c < source-bundle.zip.b64)" -eq 32200
           base64 --decode source-bundle.zip.b64 > source-bundle.zip
+          unzip -t source-bundle.zip
           unzip -q source-bundle.zip
+          test -f KOF97-Android/settings.gradle.kts
+          test -f KOF97-Android/app/build.gradle.kts
 
       - name: Build APK
         run: gradle --no-daemon --stacktrace -p KOF97-Android clean :app:assembleDebug
