@@ -190,9 +190,7 @@ class FretGameView(context: Context) : View(context) {
         drawText(canvas, "FIVE LONG KEYS", 652f, 211f, 14f, Color.rgb(173, 190, 218), Paint.Align.CENTER, regular)
         drawMiniKeys(canvas, 652f, 243f)
 
-        val difficulties = listOf("Easy", "Medium", "Hard", "Expert")
-        val diffLabel = difficulties.joinToString("   ") { if (it == selectedDifficulty) "[$it]" else it }
-        drawText(canvas, "DIFFICULTY   <   $diffLabel   >", 480f, 309f, 17f, Color.rgb(245, 195, 76), Paint.Align.CENTER, bold)
+        drawText(canvas, "DIFFICULTY   <   $selectedDifficulty   >", 480f, 309f, 18f, Color.rgb(245, 195, 76), Paint.Align.CENTER, bold)
 
         drawButton(canvas, 120f, 329f, 365f, 391f, "IMPORT GH2 MIDI", Color.rgb(43, 79, 127))
         drawButton(canvas, 385f, 329f, 625f, 391f, "IMPORT VGS / AUDIO", Color.rgb(43, 79, 127))
@@ -595,7 +593,10 @@ class FretGameView(context: Context) : View(context) {
     }
 
     private fun changeDifficulty(direction: Int) {
-        val available = listOf("Easy", "Medium", "Hard", "Expert")
+        val all = listOf("Easy", "Medium", "Hard", "Expert")
+        val available = importedChart?.notesByDifficulty?.keys?.toList()
+            ?.let { keys -> all.filter { it in keys } }
+            ?.takeIf { it.isNotEmpty() } ?: all
         val current = available.indexOf(selectedDifficulty).coerceAtLeast(0)
         selectedDifficulty = available[(current + direction + available.size) % available.size]
         invalidate()
