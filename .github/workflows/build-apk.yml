@@ -2,6 +2,8 @@ name: Build FretFlow Android APK
 
 on:
   push:
+    branches: [main, "feature/**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -9,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fretflow-android-build
+  group: fretflow-android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
