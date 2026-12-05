@@ -6,14 +6,20 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.Toast
 
 class MainActivity : Activity() {
     companion object {
         private const val REQUEST_MIDI = 4101
         private const val REQUEST_AUDIO = 4102
+        private const val REQUEST_PS2_IMAGE = 4103
+        private const val PREFS = "fretflow_settings"
+        private const val KEY_LAST_PS2_IMAGE = "last_ps2_image"
     }
 
     private lateinit var gameView: FretGameView
@@ -27,8 +33,37 @@ class MainActivity : Activity() {
             onImportMidiRequested = { openMidiPicker() }
             onImportAudioRequested = { openAudioPicker() }
         }
-        setContentView(gameView)
+
+        // Keep the existing rhythm-game screen intact and add a dedicated PS2 image picker.
+        val root = FrameLayout(this).apply {
+            addView(
+                gameView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val isoButton = Button(this).apply {
+            text = "PILIH ISO PS2"
+            isAllCaps = false
+            textSize = 12f
+            alpha = 0.94f
+            setOnClickListener { openPs2ImagePicker() }
+        }
+        val buttonParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        ).apply {
+            topMargin = dp(8)
+            marginEnd = dp(10)
+        }
+        root.addView(isoButton, buttonParams)
+        setContentView(root)
         hideSystemUi()
+
+        restoreLastImageNotice()
     }
 
     private fun openMidiPicker() {
@@ -56,6 +91,19 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_AUDIO)
     }
 
+    private fun openPs2ImagePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/x-iso9660-image",
+                "application/octet-stream"
+            ))
+            putExtra(Intent.EXTRA_TITLE, "Pilih image game PS2 (ISO/BIN/CHD)")
+        }
+        startActivityForResult(intent, REQUEST_PS2_IMAGE)
+    }
+
     @Deprecated("Using the document picker keeps compatibility with the current minSdk.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -74,6 +122,7 @@ class MainActivity : Activity() {
         val displayName = queryDisplayName(uri) ?: "Imported GH2 file"
 
         when (requestCode) {
+            REQUEST_PS2_IMAGE -> handlePs2ImageSelection(uri, displayName)
             REQUEST_MIDI -> {
                 try {
                     val input = contentResolver.openInputStream(uri)
@@ -117,6 +166,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handlePs2ImageSelection(uri: Uri, displayName: String) {
+        val supported = listOf(".iso", ".bin", ".chd", ".cue").any {
+            displayName.endsWith(it, ignoreCase = true)
+        }
+        if (!supported) {
+            Toast.makeText(
+                this,
+                "Pilih file game berformat ISO, BIN, CHD, atau CUE.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        // Persist the SAF grant and URI so a future native PS2 core can open the image
+        // without copying a multi-gigabyte disc image into app storage.
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_LAST_PS2_IMAGE, uri.toString())
+            .putString("last_ps2_image_name", displayName)
+            .apply()
+
+        Toast.makeText(
+            this,
+            "Image dipilih: $displayName. Backend emulator PS2 belum terpasang, jadi game belum bisa boot dari ISO.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun restoreLastImageNotice() {
+        val name = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("last_ps2_image_name", null) ?: return
+        Toast.makeText(this, "Image terakhir: $name", Toast.LENGTH_LONG).show()
+    }
+
     private fun queryDisplayName(uri: Uri): String? {
         var cursor: Cursor? = null
         return try {
@@ -132,6 +214,8 @@ class MainActivity : Activity() {
             cursor?.close()
         }
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun hideSystemUi() {
         window.decorView.systemUiVisibility =
