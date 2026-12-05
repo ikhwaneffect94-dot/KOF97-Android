@@ -5,6 +5,12 @@ A native Android five-lane guitar rhythm-game foundation written in Kotlin and A
 - **PS-style pads** — five round fret buttons.
 - **Fret keys** — five long color-coded keys (green, red, yellow, blue, orange).
 
+## PS2 disc-image picker status
+
+The `feature/gh2-iso-picker` branch adds a landscape-screen **PILIH ISO PS2** action. It opens Android's Storage Access Framework picker for user-owned `.iso`, `.bin`, `.chd`, or `.cue` files and persists the selected document URI permission and filename. The picker deliberately does not copy the disc image into the repository or app cache.
+
+**Important:** this is only the Android file-selection/persistence foundation. A PS2 emulator core and its native ARM64/JNI rendering, audio, and controller integration are not included yet. Selecting an image does not boot Guitar Hero II. Do not treat this branch as a playable PS2 emulator build.
+
 ## Importing Guitar Hero II PS2 data without uploading a disc image
 
 The repository and APK do not contain an ISO, ARK archive, commercial songs, character models, or game textures. Keep your own disc image and extracted files on your PC/phone storage; the Android file picker loads only the chart and song audio that you choose.
@@ -33,6 +39,7 @@ GH2 PS2 audio is stored in Harmonix VGS, a multichannel stream of PS2 ADPCM fram
 ## Current build features
 
 - Native Kotlin/Canvas Android app; no WebView and no PS2 emulator.
+- Android SAF picker foundation for PS2 disc-image selection (not a bootable emulator).
 - File picker for GH1/GH2 MIDI chart and VGS, WAV, OGG, or MP3 audio.
 - Difficulty selection, tempo mapping, sustain-note rendering and sync offset control.
 - Five-lane note highway, score, combo, accuracy, misses, and results.
@@ -42,7 +49,7 @@ GH2 PS2 audio is stored in Harmonix VGS, a multichannel stream of PS2 ADPCM fram
 ## Scope
 
 This is not yet a direct port of the PS2 executable/engine or its 3D presentation. It is a native five-fret chart player with a GH2 MIDI reader and an initial VGS audio path. It does not redistribute commercial game code or content.
-  
+
 ## Build
 
 Pushes to `main` and manual workflow runs build a debug APK with GitHub Actions. Download the artifact named **FretFlow-debug-apk** from the successful run.
