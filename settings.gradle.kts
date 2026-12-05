@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FretFlow"
-include(":app")
+include(":app", ":emucore")
+project(":emucore").projectDir = file("vendor/ametrine/emucore")
