@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.ikhwan.fretflow"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ikhwan.fretflow"
@@ -13,26 +13,16 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
-
-        ndk {
-            abiFilters.add("arm64-v8a")
-        }
+        ndk { abiFilters.add("arm64-v8a") }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-        }
-    }
+    buildTypes { release { isMinifyEnabled = false } }
 }
 
 dependencies {

@@ -5,7 +5,6 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -13,7 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-
 rootProject.name = "FretFlow"
 include(":app", ":emucore")
-project(":emucore").projectDir = file("vendor/ametrine/emucore")
+project(":emucore").projectDir = file("emucore")
