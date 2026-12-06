@@ -1,0 +1,11 @@
+[submodule "vendor/ametrine"]
+	path = vendor/ametrine
+	url = https://github.com/kiraponz/Ametrine.git
+	shallow = true
+	ignore = dirty
+[submodule "external/armsx2"]
+	path = external/armsx2
+	url = https://github.com/kiraponz/ARMSX2.git
+	shallow = true
+	ignore = dirty
+	branch = ametrine

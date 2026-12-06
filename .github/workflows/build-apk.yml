@@ -2,6 +2,8 @@ name: Build FretFlow Android APK
 
 on:
   push:
+    branches: [main, "feature/**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -9,17 +11,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: fretflow-android-build
+  group: fretflow-android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build ARM64 PS2 Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
-      - name: Checkout
+      - name: Checkout source and direct submodules
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -32,16 +36,22 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK, NDK and CMake
         run: |
           sdkmanager --install \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.31.6"
 
-      - name: Set up Gradle 8.9
+      - name: Prepare ARMSX2 source dependencies and patches
+        run: bash scripts/setup-native-core.sh
+
+      - name: Set up Gradle 9.6
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.6.0'
+          validate-wrappers: false
 
       - name: Build native Android APK
         run: gradle --no-daemon --stacktrace clean :app:assembleDebug
@@ -49,7 +59,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: FretFlow-debug-apk
+          name: FretFlow-PS2-ARM64-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

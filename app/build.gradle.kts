@@ -1,18 +1,18 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
     namespace = "com.ikhwan.fretflow"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ikhwan.fretflow"
-        minSdk = 23
+        minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        ndk { abiFilters.add("arm64-v8a") }
     }
 
     compileOptions {
@@ -20,13 +20,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    buildTypes { release { isMinifyEnabled = false } }
+}
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-        }
-    }
+dependencies {
+    implementation(project(":emucore"))
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 }
